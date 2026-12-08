@@ -1,0 +1,1834 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản Lý Trang Trại Nái — Heo, Dúi Má Đào Thái Lan & Chồn Hương</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-btn.active {
+      background-color: #059669;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(5, 150, 105, 0.3);
+    }
+    .species-pill.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .stage-pill.active {
+      background-color: #0284c7;
+      color: #ffffff;
+      border-color: #0284c7;
+    }
+    @keyframes pulse-border {
+      0%, 100% { border-color: #f59e0b; }
+      50% { border-color: #ef4444; }
+    }
+    .urgent-card {
+      animation: pulse-border 2s infinite;
+    }
+  </style>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Xác nhận thao tác</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-slate-600 mb-6">Bạn có chắc chắn muốn thực hiện thao tác này?</p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Hủy bỏ</button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 transition">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+              <i data-lucide="sprout" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Sổ Tay Trang Trại Nái</h1>
+              <p class="text-xs text-slate-500">Quản lý sinh sản, bệnh lý & giá bán hàng ngày</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 lg:hidden">
+            <span id="mobile-alert-badge" class="hidden px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300"></span>
+          </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+          <button type="button" data-tab="dashboard" class="tab-btn active px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap flex items-center gap-2 transition text-slate-600 hover:bg-slate-100">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Tổng quan</span>
+            <span id="nav-alert-count" class="hidden px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-400 text-slate-900">0</span>
+          </button>
+          <button type="button" data-tab="livestock" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap flex items-center gap-2 transition text-slate-600 hover:bg-slate-100">
+            <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+            <span>Đàn & Nhập liệu</span>
+          </button>
+          <button type="button" data-tab="diseases" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap flex items-center gap-2 transition text-slate-600 hover:bg-slate-100">
+            <i data-lucide="stethoscope" class="w-4 h-4"></i>
+            <span>Bệnh & Điều trị</span>
+          </button>
+          <button type="button" data-tab="prices" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap flex items-center gap-2 transition text-slate-600 hover:bg-slate-100">
+            <i data-lucide="trending-up" class="w-4 h-4"></i>
+            <span>Giá bán mỗi ngày</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Global Species Selector Bar -->
+      <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Chọn vật nuôi:</span>
+          <button type="button" data-species="all" class="species-pill active px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+            Tất cả (3 loài)
+          </button>
+          <button type="button" data-species="heo" class="species-pill px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+            🐷 Heo (Lợn nái)
+          </button>
+          <button type="button" data-species="dui" class="species-pill px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+            🐹 Dúi má đào Thái Lan
+          </button>
+          <button type="button" data-species="chon" class="species-pill px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+            🦝 Chồn hương
+          </button>
+        </div>
+        <div class="text-xs text-slate-500 flex items-center gap-1.5">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+          <span>Hôm nay: <strong id="today-display" class="text-slate-700"></strong></span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-medium text-slate-500">Tổng cá thể quản lý</span>
+            <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="layers" class="w-5 h-5"></i></span>
+          </div>
+          <div id="kpi-total" class="text-3xl font-bold text-slate-900">0</div>
+          <p id="kpi-total-sub" class="text-xs text-slate-500 mt-1">Đang hiển thị theo bộ lọc</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-medium text-slate-500">Đang mang thai</span>
+            <span class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="heart-pulse" class="w-5 h-5"></i></span>
+          </div>
+          <div id="kpi-pregnant" class="text-3xl font-bold text-slate-900">0</div>
+          <p class="text-xs text-slate-500 mt-1">Đã nhập ngày phối giống</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-medium text-slate-500">Sắp đẻ (≤ 7 ngày)</span>
+            <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="bell-ring" class="w-5 h-5"></i></span>
+          </div>
+          <div id="kpi-due-soon" class="text-3xl font-bold text-amber-600">0</div>
+          <p class="text-xs text-slate-500 mt-1">Cần chuẩn bị ổ đẻ & theo dõi sát</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-medium text-slate-500">Sinh sản Đạt chuẩn</span>
+            <span class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center"><i data-lucide="award" class="w-5 h-5"></i></span>
+          </div>
+          <div id="kpi-pass-rate" class="text-3xl font-bold text-slate-900">0%</div>
+          <p id="kpi-pass-sub" class="text-xs text-slate-500 mt-1">Trên tổng số nái đã sinh sản</p>
+        </div>
+      </div>
+
+      <!-- Due Date Notifications -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-amber-50/60">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="bell" class="w-5 h-5 text-amber-600"></i>
+            <h2 class="text-base font-bold text-slate-900">Thông báo theo dõi phối giống & Sắp đến ngày đẻ</h2>
+          </div>
+          <span class="text-xs text-slate-600">Chu kỳ chuẩn: Heo 114 ngày · Dúi má đào 45 ngày · Chồn hương 62 ngày</span>
+        </div>
+        <div id="due-alerts-list" class="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Charts & Quick Price Summary -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Phân bổ đàn & Hiệu quả sinh sản</h3>
+          <p class="text-xs text-slate-500 mb-4">Số lượng nái đạt chuẩn vs. không đạt / chưa sinh sản</p>
+          <div class="relative h-72">
+            <canvas id="dashboard-breed-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Giá bán cập nhật mới nhất</h3>
+                <p class="text-xs text-slate-500">Thị trường tham khảo & giá tại trại</p>
+              </div>
+              <button type="button" id="goto-prices-btn" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1">
+                <span>Cập nhật giá</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div id="dashboard-price-cards" class="space-y-3">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>Dữ liệu lưu tự động trên trình duyệt</span>
+            <button type="button" id="goto-add-btn" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700 transition">
+              + Nhập vật nuôi mới
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LIVESTOCK & DATA ENTRY -->
+    <section id="tab-livestock" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Input Form -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 id="form-heading" class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="plus-circle" class="w-5 h-5 text-emerald-600"></i>
+              <span>Nhập thông tin vật nuôi</span>
+            </h2>
+            <button type="button" id="reset-form-btn" class="hidden text-xs font-medium text-slate-500 hover:text-slate-800 underline">Hủy sửa</button>
+          </div>
+
+          <form id="animal-form" class="space-y-3.5">
+            <input type="hidden" id="edit-animal-id" value="" />
+
+            <div>
+              <label for="f-species" class="block text-xs font-semibold text-slate-700 mb-1">Loại vật nuôi *</label>
+              <select id="f-species" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="heo">🐷 Heo (Lợn nái)</option>
+                <option value="dui">🐹 Dúi má đào Thái Lan</option>
+                <option value="chon">🦝 Chồn hương</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="f-code" class="block text-xs font-semibold text-slate-700 mb-1">Mã số *</label>
+                <input id="f-code" type="text" required placeholder="VD: H-01, DMD-04" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label for="f-birth-year" class="block text-xs font-semibold text-slate-700 mb-1">Năm sinh *</label>
+                <input id="f-birth-year" type="number" min="2015" max="2026" value="2024" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="f-stage" class="block text-xs font-semibold text-slate-700 mb-1">Giai đoạn *</label>
+                <select id="f-stage" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="sinh_san">Sinh sản</option>
+                  <option value="truong_thanh">Trưởng thành</option>
+                  <option value="con_non">Con non</option>
+                </select>
+              </div>
+              <div>
+                <label for="f-litters" class="block text-xs font-semibold text-slate-700 mb-1">Số lứa đã đẻ</label>
+                <input id="f-litters" type="number" min="0" max="50" value="1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+
+            <div>
+              <label for="f-offspring" class="block text-xs font-semibold text-slate-700 mb-1">
+                Số con mỗi lứa <span class="font-normal text-slate-400">(nhập từng lứa cách dấu phẩy, VD: 10, 12)</span>
+              </label>
+              <input id="f-offspring" type="text" placeholder="VD: 10, 11 hoặc 4" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <p id="eval-preview" class="text-xs mt-1.5 text-slate-500">Đánh giá tự động sẽ hiển thị ở đây.</p>
+            </div>
+
+            <div>
+              <label for="f-eval" class="block text-xs font-semibold text-slate-700 mb-1">Đánh giá sinh sản</label>
+              <select id="f-eval" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="auto">Tự động theo chuẩn loài</option>
+                <option value="dat">Đạt</option>
+                <option value="khong_dat">Không đạt</option>
+                <option value="chua_ss">Chưa sinh sản</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="f-mating-date" class="block text-xs font-semibold text-slate-700 mb-1">Ngày phối giống <span class="font-normal text-slate-400">(nếu đang theo dõi đẻ)</span></label>
+              <input id="f-mating-date" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <p id="due-preview" class="text-xs mt-1 text-emerald-700 font-medium"></p>
+            </div>
+
+            <div>
+              <label for="f-note" class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú sức khỏe / chuồng</label>
+              <input id="f-note" type="text" placeholder="VD: Chuồng B2, ăn khỏe..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+
+            <button type="submit" id="submit-animal-btn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>Lưu vào sổ trang trại</span>
+            </button>
+          </form>
+
+          <!-- Backup / Restore -->
+          <div class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" id="export-json-btn" class="text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Xuất dữ liệu JSON
+            </button>
+            <label class="text-xs font-medium text-sky-600 hover:text-sky-800 flex items-center gap-1 cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Nhập JSON
+              <input id="import-json-input" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Animal List -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Danh sách vật nuôi trong trại</h2>
+              <p id="list-count-sub" class="text-xs text-slate-500">Đang hiển thị 0 cá thể</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="search-animal" type="text" placeholder="Tìm mã số..." class="pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 w-40 sm:w-48" />
+              </div>
+              <select id="filter-stage" class="rounded-xl border border-slate-200 px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="all">Mọi giai đoạn</option>
+                <option value="sinh_san">Sinh sản</option>
+                <option value="truong_thanh">Trưởng thành</option>
+                <option value="con_non">Con non</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <th class="py-3 px-4">Mã số & Loài</th>
+                  <th class="py-3 px-3">Tuổi đời</th>
+                  <th class="py-3 px-3">Số lứa / Số con</th>
+                  <th class="py-3 px-3">Đánh giá SS</th>
+                  <th class="py-3 px-3">Phối giống & Dự kiến đẻ</th>
+                  <th class="py-3 px-4 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="animal-table-body" class="divide-y divide-slate-100 text-sm">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+          <div id="empty-animals-state" class="hidden p-10 text-center">
+            <p class="text-sm text-slate-500">Chưa có vật nuôi nào phù hợp với bộ lọc hiện tại.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DISEASES & TREATMENT -->
+    <section id="tab-diseases" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Cẩm nang Bệnh thường gặp & Phác đồ điều trị</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Phân loại theo từng loài và giai đoạn (Con non, Trưởng thành, Sinh sản)</p>
+          </div>
+          <div class="relative w-full md:w-72">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="search-disease" type="text" placeholder="Tìm triệu chứng, tên bệnh, thuốc..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <!-- Stage Filter Pills -->
+        <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Giai đoạn:</span>
+          <button type="button" data-dstage="all" class="stage-pill active px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Tất cả giai đoạn</button>
+          <button type="button" data-dstage="con_non" class="stage-pill px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">🐣 Con non</button>
+          <button type="button" data-dstage="truong_thanh" class="stage-pill px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">💪 Trưởng thành</button>
+          <button type="button" data-dstage="sinh_san" class="stage-pill px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">🤰 Sinh sản</button>
+        </div>
+      </div>
+
+      <div id="disease-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 4: DAILY PRICE TRACKER -->
+    <section id="tab-prices" class="tab-panel hidden space-y-6">
+      <!-- Southern Market Auto-Sync Bar -->
+      <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm p-4 sm:p-5 bg-gradient-to-r from-emerald-50/70 to-white">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-base font-bold text-slate-900">Tự động cập nhật giá thị trường Miền Nam</h2>
+                <span id="south-sync-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Đang bật tự động</span>
+              </div>
+              <p id="south-sync-desc" class="text-xs text-slate-600 mt-0.5">Tự động đồng bộ giá tham chiếu Miền Nam mỗi ngày theo khu vực bạn chọn.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-2">
+              <label for="south-province-select" class="text-xs font-semibold text-slate-700 whitespace-nowrap">Khu vực:</label>
+              <select id="south-province-select" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="hcm">TP. Hồ Chí Minh</option>
+                <option value="dong_nai">Đồng Nai</option>
+                <option value="tay_ninh">Tây Ninh</option>
+                <option value="dong_thap">Đồng Tháp</option>
+                <option value="vinh_long">Vĩnh Long</option>
+                <option value="can_tho">Cần Thơ</option>
+                <option value="an_giang">An Giang</option>
+                <option value="ca_mau">Cà Mau</option>
+              </select>
+            </div>
+
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-white px-3 py-1.5 rounded-xl border border-slate-200">
+              <input id="auto-sync-toggle" type="checkbox" checked class="w-4 h-4 accent-emerald-600 rounded" />
+              <span class="text-xs font-semibold text-slate-700">Tự động mỗi ngày</span>
+            </label>
+
+            <button id="sync-south-now-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+              <i data-lucide="download-cloud" class="w-4 h-4"></i>
+              <span>Đồng bộ ngay</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick 8-Province Reference Strip -->
+        <div id="south-province-strip" class="mt-4 pt-3 border-t border-emerald-100 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Update Price Form -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-4">
+            <i data-lucide="tag" class="w-5 h-5 text-emerald-600"></i>
+            <span>Cập nhật giá bán hôm nay</span>
+          </h2>
+
+          <form id="price-form" class="space-y-3.5">
+            <div>
+              <label for="p-species" class="block text-xs font-semibold text-slate-700 mb-1">Loại vật nuôi</label>
+              <select id="p-species" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="heo">🐷 Heo</option>
+                <option value="dui">🐹 Dúi má đào Thái Lan</option>
+                <option value="chon">🦝 Chồn hương</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="p-category" class="block text-xs font-semibold text-slate-700 mb-1">Phân loại bán</label>
+              <select id="p-category" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="thit">Thịt thương phẩm (đ/kg)</option>
+                <option value="giong">Con giống (đ/con hoặc đ/cặp)</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="p-date" class="block text-xs font-semibold text-slate-700 mb-1">Ngày ghi nhận</label>
+                <input id="p-date" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label for="p-value" class="block text-xs font-semibold text-slate-700 mb-1">Đơn giá (VNĐ)</label>
+                <input id="p-value" type="number" min="1000" step="1000" required placeholder="VD: 56000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+
+            <div>
+              <label for="p-note" class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú thị trường / Thương lái</label>
+              <input id="p-note" type="text" placeholder="VD: Giá tại trại Đồng Nai, hàng đẹp" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Cập nhật bảng giá</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Price Chart & History -->
+        <div class="lg:col-span-8 space-y-6">
+          <div id="price-summary-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Biểu đồ biến động giá thịt thương phẩm (đ/kg)</h3>
+                <p class="text-xs text-slate-500">Theo dõi xu hướng giá bán qua các ngày cập nhật</p>
+              </div>
+              <select id="chart-price-species" class="rounded-xl border border-slate-200 px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="heo">🐷 Heo hơi (đ/kg)</option>
+                <option value="dui">🐹 Dúi má đào thịt (đ/kg)</option>
+                <option value="chon">🦝 Chồn hương thịt (đ/kg)</option>
+              </select>
+            </div>
+            <div class="relative h-72">
+              <canvas id="price-trend-chart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="text-base font-bold text-slate-900">Nhật ký cập nhật giá gần đây</h3>
+              <span class="text-xs text-slate-500">Mới nhất lên đầu</span>
+            </div>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50 sticky top-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="py-2.5 px-4">Ngày</th>
+                    <th class="py-2.5 px-3">Loài</th>
+                    <th class="py-2.5 px-3">Loại</th>
+                    <th class="py-2.5 px-3">Đơn giá</th>
+                    <th class="py-2.5 px-4">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody id="price-history-body" class="divide-y divide-slate-100 text-sm">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. CONSTANTS & REFERENCE DATA
+    // ==========================================
+    const SPECIES_META = {
+      heo: {
+        name: 'Heo (Lợn nái)',
+        shortName: 'Heo',
+        emoji: '🐷',
+        gestationDays: 114,
+        passThreshold: 9, // >= 9 con/lứa đạt chuẩn
+        unitMeat: 'đ/kg hơi',
+        unitBreed: 'đ/con giống',
+        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200'
+      },
+      dui: {
+        name: 'Dúi má đào Thái Lan',
+        shortName: 'Dúi má đào',
+        emoji: '🐹',
+        gestationDays: 45,
+        passThreshold: 3, // >= 3 con/lứa đạt chuẩn
+        unitMeat: 'đ/kg thịt',
+        unitBreed: 'đ/cặp giống',
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200'
+      },
+      chon: {
+        name: 'Chồn hương',
+        shortName: 'Chồn hương',
+        emoji: '🦝',
+        gestationDays: 62,
+        passThreshold: 3, // >= 3 con/lứa đạt chuẩn
+        unitMeat: 'đ/kg thịt',
+        unitBreed: 'đ/cặp giống',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      }
+    };
+
+    const SOUTH_MARKET_DATA = {
+      updatedDate: '08/12/2026',
+      provinces: {
+        hcm:       { name: 'TP. Hồ Chí Minh', heoMeat: 55000, heoBreed: 1350000, duiMeat: 800000, duiBreed: 2000000, chonMeat: 2200000, chonBreed: 8000000 },
+        dong_nai:  { name: 'Đồng Nai',        heoMeat: 56000, heoBreed: 1400000, duiMeat: 800000, duiBreed: 2000000, chonMeat: 2200000, chonBreed: 8000000 },
+        tay_ninh:  { name: 'Tây Ninh',        heoMeat: 56000, heoBreed: 1380000, duiMeat: 790000, duiBreed: 1950000, chonMeat: 2150000, chonBreed: 7800000 },
+        dong_thap: { name: 'Đồng Tháp',       heoMeat: 55000, heoBreed: 1350000, duiMeat: 780000, duiBreed: 1900000, chonMeat: 2150000, chonBreed: 7800000 },
+        vinh_long: { name: 'Vĩnh Long',       heoMeat: 55000, heoBreed: 1350000, duiMeat: 780000, duiBreed: 1900000, chonMeat: 2200000, chonBreed: 8000000 },
+        can_tho:   { name: 'Cần Thơ',         heoMeat: 54000, heoBreed: 1320000, duiMeat: 770000, duiBreed: 1850000, chonMeat: 2100000, chonBreed: 7500000 },
+        an_giang:  { name: 'An Giang',        heoMeat: 53000, heoBreed: 1300000, duiMeat: 760000, duiBreed: 1800000, chonMeat: 2100000, chonBreed: 7500000 },
+        ca_mau:    { name: 'Cà Mau',          heoMeat: 53000, heoBreed: 1300000, duiMeat: 760000, duiBreed: 1800000, chonMeat: 2050000, chonBreed: 7500000 }
+      }
+    };
+
+    const STAGE_LABELS = {
+      con_non: 'Con non',
+      truong_thanh: 'Trưởng thành',
+      sinh_san: 'Sinh sản'
+    };
+
+    const DISEASES_DB = [
+      // HEO
+      {
+        id: 'h-1',
+        species: 'heo',
+        stage: 'con_non',
+        name: 'Tiêu chảy phân trắng / phân vàng (E.coli)',
+        symptoms: 'Heo con đi phân lỏng màu trắng đục hoặc vàng nhớt, mùi hôi tanh, sụt cân nhanh, mất nước, nằm tụm lại run rẩy.',
+        causes: 'Chuồng ẩm lạnh, gió lùa, vi khuẩn E.coli xâm nhập hoặc heo mẹ thiếu sữa / viêm vú.',
+        treatment: 'Cho uống kháng sinh đặc trị (Colistin, Enrofloxacin hoặc Spectinomycin) theo cân nặng 3–5 ngày. Bù nước điện giải Oresol + men tiêu hóa. Giữ ấm chuồng bằng bóng đèn úm 30–32°C.',
+        prevention: 'Giữ sàn chuồng khô ráo, tiêm vắc-xin E.coli cho nái trước đẻ 2–3 tuần, cho heo con bú sữa đầu đầy đủ.'
+      },
+      {
+        id: 'h-2',
+        species: 'heo',
+        stage: 'truong_thanh',
+        name: 'Viêm phổi địa phương (Suyễn heo) & Tụ huyết trùng',
+        symptoms: 'Ho khan kéo dài (nhất là sáng sớm khi vận động), thở giật bụng, sốt cao 40.5–41.5°C, bỏ ăn, tai và vùng bụng ửng đỏ hoặc tím.',
+        causes: 'Thay đổi thời tiết đột ngột, mật độ nuôi dày, vi khuẩn Mycoplasma / Pasteurella multocida.',
+        treatment: 'Tiêm bắp Florfenicol hoặc Tylosin + Doxycycline 3–5 ngày liên tục. Kết hợp hạ sốt (Analgin-C hoặc Paracetamol) và thuốc trợ sức (Catophos / Vitamin B-Complex).',
+        prevention: 'Tiêm phòng vắc-xin Suyễn và Tụ huyết trùng định kỳ, chuồng thông thoáng tránh gió lùa trực tiếp.'
+      },
+      {
+        id: 'h-3',
+        species: 'heo',
+        stage: 'sinh_san',
+        name: 'Hội chứng MMA (Viêm vú - Viêm tử cung - Mất sữa)',
+        symptoms: 'Nái sau đẻ 1–3 ngày sốt 40.5–42°C, bỏ ăn, bầu vú sưng đỏ nóng đau, vắt sữa vón cục; âm hộ chảy dịch mủ trắng đục hoặc nâu hôi.',
+        causes: 'Nhiễm khuẩn qua vết xây xát núm vú (răng nanh heo con), sót nhau, đỡ đẻ không vô trùng hoặc thiếu canxi huyết.',
+        treatment: 'Tiêm kháng sinh Amoxicillin LA hoặc Ceftiofur 3–5 ngày. Tiêm Oxytocin (10–20 UI) kích thích co bóp đẩy dịch tử cung và tiết sữa. Thụt rửa tử cung bằng dung dịch Povidone pha loãng nếu cần, bổ sung Canxi-B12.',
+        prevention: 'Sát trùng chuồng đẻ kỹ, tắm nái trước khi lên sàn đẻ, giảm 50% cám ngày sắp đẻ, bấm răng nanh heo con, thu nhặt hết nhau thai.'
+      },
+      {
+        id: 'h-4',
+        species: 'heo',
+        stage: 'sinh_san',
+        name: 'Sảy thai & Viêm nhiễm đường sinh sản khi mang thai',
+        symptoms: 'Âm đạo xuất huyết bất thường, nái sốt nhẹ, giảm ăn, thai chết lưu hoặc đẻ non.',
+        causes: 'Nhiễm khuẩn (E.coli, Leptospira) hoặc virus (PRRS tai xanh, Parvovirus), dụng cụ thụ tinh không sạch.',
+        treatment: 'Cách ly ngay nái bệnh, xử lý hạ sốt và kháng sinh an toàn cho nái mang thai (nhóm Penicillin/Amoxicillin theo chỉ định thú y), bổ sung vitamin E, C và chất điện giải.',
+        prevention: 'Tiêm phòng đầy đủ Parvo, Lepto, Tai xanh trước khi phối giống; vệ sinh dụng cụ thụ tinh nhân tạo tuyệt đối.'
+      },
+
+      // DÚI MÁ ĐÀO THÁI LAN
+      {
+        id: 'd-1',
+        species: 'dui',
+        stage: 'con_non',
+        name: 'Rối loạn tiêu hóa & Dúi mẹ bỏ con / cắn con',
+        symptoms: 'Dúi con 20–45 ngày tuổi tập ăn bị phân ướt dính đít, chậm lớn; hoặc dúi mẹ lứa đầu hoảng loạn cắn con non.',
+        causes: 'Cho ăn mía/tre quá non nhiều nước, thức ăn ôi thiu; chuồng có tiếng động lớn hoặc người lạ sờ vào ổ đẻ.',
+        treatment: 'Ngưng ngay thức ăn ướt/mốc, chỉ cho ăn tre già và mía lau khô. Pha 1/2 viên Biseptol hoặc Sulfatrim với 2ml nước bơm nhẹ vào miệng (1 lần/ngày trong 1–2 ngày), sau đó cho uống men tiêu hóa. Nếu mẹ bỏ con, chuyển dúi con sang dúi mẹ khác đang nuôi con cùng lứa.',
+        prevention: 'Giữ khu vực chuồng đẻ thật yên tĩnh, không dọn ổ trong 10 ngày đầu sau sinh, thức ăn luôn tươi sạch và khô ráo.'
+      },
+      {
+        id: 'd-2',
+        species: 'dui',
+        stage: 'truong_thanh',
+        name: 'Viêm kết mạc mắt (Đau mắt, chảy ghèn)',
+        symptoms: 'Mắt dúi bị ướt, sưng đỏ, đóng ghèn dính chặt hai mí khiến dúi nhắm nghiền mắt và bỏ ăn.',
+        causes: 'Bụi bẩn khi dọn chuồng bay vào mắt, gió lùa hoặc dúi cắn nhau gây trầy xước giác mạc.',
+        treatment: 'Dùng nước muối sinh lý lau nhẹ sạch ghèn, banh nhẹ mắt và nhỏ thuốc nhỏ mắt Chloramphenicol 1% (1–2 giọt/lần, 2 lần/ngày) cho đến khi khỏi hẳn. Đậy nắp chuồng tránh bụi và ánh sáng gắt.',
+        prevention: 'Hạn chế bụi khi quét dọn chuồng, tách riêng những con hay cắn nhau.'
+      },
+      {
+        id: 'd-3',
+        species: 'dui',
+        stage: 'truong_thanh',
+        name: 'Ghẻ lở & Nấm ngoài da',
+        symptoms: 'Da vùng lưng, cổ, quanh mắt rụng lông, nổi vảy trắng hoặc lở loét có dịch.',
+        causes: 'Chuồng trại ẩm ướt, đọng nước tiểu lâu ngày tạo điều kiện cho nấm và ký sinh trùng phát triển.',
+        treatment: 'Vệ sinh sát trùng toàn bộ ô chuồng. Dùng tăm bông thấm dung dịch Povidone-Iodine (hoặc Han-Iodine) bôi trực tiếp kín vết ghẻ/nấm mỗi ngày 1–2 lần (không cần cạy vảy nấm).',
+        prevention: 'Dọn phân và thấm khô nước tiểu hàng ngày, đảm bảo chuồng thoáng mát (nhiệt độ lý tưởng 22–28°C).'
+      },
+      {
+        id: 'd-4',
+        species: 'dui',
+        stage: 'sinh_san',
+        name: 'Viêm phổi khò khè & Suy nhược thai kỳ',
+        symptoms: 'Dúi thở khò khè, chảy nước mũi, nằm co ro một góc, ăn kém, có thể co giật nếu nặng.',
+        causes: 'Thay đổi thời tiết nóng lạnh thất thường, chuồng bí khí hoặc thiếu dinh dưỡng trong giai đoạn mang thai 45 ngày.',
+        treatment: 'Tiêm bắp đùi Lincomycin 0.5 cc/con (liều tham khảo cho dúi trưởng thành, cân nhắc theo trọng lượng thực tế) 1 lần/ngày; giữ ấm chuồng nếu trời lạnh, bổ sung ngô hạt, khoai lang và vitamin tổng hợp.',
+        prevention: 'Lắp quạt thông gió hoặc điều hòa giữ nhiệt độ ổn định dưới 30°C, tránh gió lùa vào mùa lạnh.'
+      },
+
+      // CHỒN HƯƠNG
+      {
+        id: 'c-1',
+        species: 'chon',
+        stage: 'con_non',
+        name: 'Tiêu chảy cấp khi tập ăn & Hạ thân nhiệt',
+        symptoms: 'Chồn con 30–60 ngày tuổi đi phân lỏng mùi tanh, mất nước nhanh, chân lạnh, ủ rũ bỏ bú.',
+        causes: 'Thay đổi khẩu phần đột ngột từ sữa mẹ sang cháo/chuối/cá, thức ăn chưa chín hoặc nhiễm khuẩn E.coli.',
+        treatment: 'Ngưng thức ăn đạm sống, cho uống nước điện giải Oresol ấm nhiều lần trong ngày, bổ sung men tiêu hóa và thuốc đặc trị tiêu chảy (Colispec hoặc Gentasul liều 1ml/2kg thể trọng). Giữ ấm ổ bằng đèn sưởi.',
+        prevention: 'Tập ăn từ từ bằng cháo loãng nấu chín kỹ + chuối chín, không thay đổi thức ăn đột ngột.'
+      },
+      {
+        id: 'c-2',
+        species: 'chon',
+        stage: 'truong_thanh',
+        name: 'Hội chứng Viêm ruột Tiêu chảy & Cầu trùng',
+        symptoms: 'Sốt cao 41–42°C, tiêu chảy phân vàng hoặc phân lẫn máu (nếu nhiễm cầu trùng), nôn mửa, gầy rộc nhanh.',
+        causes: 'Thức ăn ôi thiu, nhiễm vi khuẩn Salmonella / E.coli, ký sinh trùng cầu trùng hoặc virus đường ruột.',
+        treatment: 'Cách ly ngay. Ngưng thức ăn tươi sống 1–2 ngày, bù điện giải. Dùng kháng sinh Enrofloxacin (Baytril 5%) liều 5–10mg/kg hoặc tiêm kết hợp Baytril 5% + Catosal 10% (3–5 ngày). Nếu phân máu dùng thêm thuốc trị cầu trùng.',
+        prevention: 'Thức ăn (chuối, cá, thịt) phải tươi sạch, dọn thức ăn thừa sau mỗi bữa, tẩy giun định kỳ 3–6 tháng/lần.'
+      },
+      {
+        id: 'c-3',
+        species: 'chon',
+        stage: 'truong_thanh',
+        name: 'Viêm phổi hô hấp',
+        symptoms: 'Chồn ho, thở khò khè, chảy nước mũi, nằm nhiều và lười vận động.',
+        causes: 'Chuồng ẩm thấp, gió lùa mạnh hoặc mưa tạt làm thay đổi thân nhiệt đột ngột.',
+        treatment: 'Chuyển sang ô chuồng khô ráo, kín gió. Tiêm bắp hoặc dưới da Enrofloxacin (Baytril 5%) 5–10mg/kg/ngày trong 3–5 ngày, hoặc Amoxicillin LA 10–15mg/kg (48 giờ/lần, 2–3 mũi).',
+        prevention: 'Thiết kế chuồng sàn cao ráo thoát nước tốt, có bạt che chắn khi mưa gió.'
+      },
+      {
+        id: 'c-4',
+        species: 'chon',
+        stage: 'sinh_san',
+        name: 'Rụng lông thiếu khoáng & Sẩy thai do stress',
+        symptoms: 'Chồn nái rụng lông từng mảng vùng lưng/đuôi, gầy yếu; hoặc chồn mang thai bỏ ăn, động thai.',
+        causes: 'Thiếu Vitamin D, Canxi và khoáng chất do nuôi nhốt thiếu nắng; hoặc tiếng ồn lớn gây hoảng loạn.',
+        treatment: 'Trộn khoáng Calphostonic (5g/kg thức ăn) hoặc Bio-Calphos vào khẩu phần ăn, bổ sung Biotin Plus và tiêm AD3E (0.5ml/lần/tuần). Nếu nghi ghẻ tiêm Ivermectin 1% (0.2–0.4mg/kg dưới da, tránh dùng cho con đang mang thai kỳ cuối).',
+        prevention: 'Chuồng có ánh sáng tự nhiên gián tiếp, cân đối khẩu phần chuối + đạm cá/gà + rau củ, hạn chế người lạ tiếp xúc chồn bầu.'
+      }
+    ];
+
+    // ==========================================
+    // 2. DATE HELPERS & INITIAL SAMPLE DATA
+    // ==========================================
+    function toISODate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDays(isoDate, days) {
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + days);
+      return toISODate(dt);
+    }
+
+    function diffDays(fromIso, toIso) {
+      const [y1, m1, d1] = fromIso.split('-').map(Number);
+      const [y2, m2, d2] = toIso.split('-').map(Number);
+      const t1 = new Date(y1, m1 - 1, d1).getTime();
+      const t2 = new Date(y2, m2 - 1, d2).getTime();
+      return Math.round((t2 - t1) / (1000 * 60 * 60 * 24));
+    }
+
+    function formatDateVN(isoDate) {
+      if (!isoDate) return '—';
+      const [y, m, d] = isoDate.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function formatCurrency(val) {
+      return new Intl.NumberFormat('vi-VN').format(val) + ' đ';
+    }
+
+    const TODAY_ISO = toISODate(new Date());
+
+    function getDefaultState() {
+      // Anchor sample mating dates relative to TODAY_ISO so alerts work immediately!
+      const heoDueIn3DaysMating = addDays(TODAY_ISO, -(114 - 3));
+      const duiDueIn2DaysMating = addDays(TODAY_ISO, -(45 - 2));
+      const chonDueIn5DaysMating = addDays(TODAY_ISO, -(62 - 5));
+      const heoEarlyMating = addDays(TODAY_ISO, -45);
+
+      return {
+        marketConfig: {
+          autoSyncSouth: true,
+          province: 'hcm',
+          lastSyncDate: TODAY_ISO
+        },
+        animals: [
+          {
+            id: 'a-1',
+            species: 'heo',
+            code: 'H-01',
+            birthYear: 2023,
+            stage: 'sinh_san',
+            litters: 3,
+            offspringList: [10, 12, 11],
+            evalOverride: 'auto',
+            matingDate: heoDueIn3DaysMating,
+            note: 'Nái Yorkshire, ăn khỏe, sắp lên sàn đẻ'
+          },
+          {
+            id: 'a-2',
+            species: 'heo',
+            code: 'H-02',
+            birthYear: 2024,
+            stage: 'sinh_san',
+            litters: 1,
+            offspringList: [7],
+            evalOverride: 'auto',
+            matingDate: heoEarlyMating,
+            note: 'Lứa đầu ít con, theo dõi thêm lứa 2'
+          },
+          {
+            id: 'a-3',
+            species: 'dui',
+            code: 'DMD-01',
+            birthYear: 2024,
+            stage: 'sinh_san',
+            litters: 2,
+            offspringList: [4, 5],
+            evalOverride: 'auto',
+            matingDate: duiDueIn2DaysMating,
+            note: 'Chuồng A3, chuẩn bị tách yên tĩnh'
+          },
+          {
+            id: 'a-4',
+            species: 'dui',
+            code: 'DMD-02',
+            birthYear: 2025,
+            stage: 'truong_thanh',
+            litters: 0,
+            offspringList: [],
+            evalOverride: 'auto',
+            matingDate: '',
+            note: 'Dúi hậu bị đạt 1.4kg, chuẩn bị ghép đực'
+          },
+          {
+            id: 'a-5',
+            species: 'chon',
+            code: 'CH-01',
+            birthYear: 2023,
+            stage: 'sinh_san',
+            litters: 2,
+            offspringList: [4, 4],
+            evalOverride: 'auto',
+            matingDate: chonDueIn5DaysMating,
+            note: 'Chồn nái thuần, bổ sung khoáng đầy đủ'
+          },
+          {
+            id: 'a-6',
+            species: 'chon',
+            code: 'CH-02',
+            birthYear: 2026,
+            stage: 'con_non',
+            litters: 0,
+            offspringList: [],
+            evalOverride: 'auto',
+            matingDate: '',
+            note: 'Chồn con mới tách mẹ, tập ăn chuối & cháo'
+          }
+        ],
+        prices: [
+          // Historical 5 days for charts + latest prices
+          { id: 'p-1', species: 'heo', category: 'thit', date: addDays(TODAY_ISO, -4), value: 53000, note: 'Giá hơi khu vực miền Nam' },
+          { id: 'p-2', species: 'heo', category: 'thit', date: addDays(TODAY_ISO, -2), value: 54000, note: 'Thương lái thu mua tăng nhẹ' },
+          { id: 'p-3', species: 'heo', category: 'thit', date: TODAY_ISO, value: 55000, note: 'Giá heo hơi tại TP.HCM / Đồng Nai' },
+          { id: 'p-4', species: 'heo', category: 'giong', date: TODAY_ISO, value: 1350000, note: 'Heo con giống cai sữa 7-8kg' },
+
+          { id: 'p-5', species: 'dui', category: 'thit', date: addDays(TODAY_ISO, -4), value: 780000, note: 'Dúi má đào thương phẩm' },
+          { id: 'p-6', species: 'dui', category: 'thit', date: addDays(TODAY_ISO, -2), value: 790000, note: 'Nhà hàng đặt hàng cuối tuần' },
+          { id: 'p-7', species: 'dui', category: 'thit', date: TODAY_ISO, value: 800000, note: 'Dúi thịt loại 1 (1.5-2kg)' },
+          { id: 'p-8', species: 'dui', category: 'giong', date: TODAY_ISO, value: 2000000, note: 'Dúi má đào giống 2.5-3 tháng/cặp' },
+
+          { id: 'p-9', species: 'chon', category: 'thit', date: addDays(TODAY_ISO, -4), value: 2100000, note: 'Chồn thương phẩm' },
+          { id: 'p-10', species: 'chon', category: 'thit', date: addDays(TODAY_ISO, -2), value: 2150000, note: 'Nhu cầu tăng' },
+          { id: 'p-11', species: 'chon', category: 'thit', date: TODAY_ISO, value: 2200000, note: 'Chồn hương thịt xuất chuồng' },
+          { id: 'p-12', species: 'chon', category: 'giong', date: TODAY_ISO, value: 8000000, note: 'Chồn giống 2 tháng tuổi/cặp' }
+        ]
+      };
+    }
+
+    // ==========================================
+    // 3. STATE MANAGEMENT
+    // ==========================================
+    const STORAGE_KEY = 'farm_manager_v1';
+    let appState = loadState();
+    let activeTab = 'dashboard';
+    let activeSpecies = 'all';
+    let activeDiseaseStage = 'all';
+    let breedChartInstance = null;
+    let priceChartInstance = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.animals) && Array.isArray(parsed.prices)) {
+            if (!parsed.marketConfig) {
+              parsed.marketConfig = { autoSyncSouth: true, province: 'hcm', lastSyncDate: '' };
+            }
+            return parsed;
+          }
+        }
+      } catch (e) {
+        // Fallback to default state if localStorage is blocked
+      }
+      return getDefaultState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        // Ignore storage quota or sandbox restriction
+      }
+    }
+
+    // ==========================================
+    // 4. BUSINESS LOGIC HELPERS
+    // ==========================================
+    function evaluateAnimal(animal) {
+      const meta = SPECIES_META[animal.species];
+      const currentYear = new Date().getFullYear();
+      const age = Math.max(0, currentYear - Number(animal.birthYear || currentYear));
+
+      const avgOffspring = animal.offspringList && animal.offspringList.length > 0
+        ? animal.offspringList.reduce((sum, n) => sum + n, 0) / animal.offspringList.length
+        : 0;
+
+      let evalStatus = 'chua_ss'; // 'dat' | 'khong_dat' | 'chua_ss'
+      if (animal.evalOverride && animal.evalOverride !== 'auto') {
+        evalStatus = animal.evalOverride;
+      } else if (Number(animal.litters) > 0 && animal.offspringList && animal.offspringList.length > 0) {
+        evalStatus = avgOffspring >= meta.passThreshold ? 'dat' : 'khong_dat';
+      }
+
+      let dueInfo = null;
+      if (animal.matingDate) {
+        const expectedDate = addDays(animal.matingDate, meta.gestationDays);
+        const daysElapsed = diffDays(animal.matingDate, TODAY_ISO);
+        const daysRemaining = diffDays(TODAY_ISO, expectedDate);
+        const progress = Math.min(100, Math.max(0, Math.round((daysElapsed / meta.gestationDays) * 100)));
+        const isUrgent = daysRemaining <= 7; // <= 7 days or overdue
+        dueInfo = {
+          expectedDate,
+          daysElapsed,
+          daysRemaining,
+          progress,
+          isUrgent
+        };
+      }
+
+      return { age, avgOffspring, evalStatus, dueInfo };
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'warning'
+        ? 'bg-amber-500 text-slate-900'
+        : 'bg-emerald-600 text-white';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between gap-3 transition transform translate-y-0 ${colors}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.remove();
+      }, 3200);
+    }
+
+    let confirmCallback = null;
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    // ==========================================
+    // 5. RENDERING FUNCTIONS
+    // ==========================================
+    function getFilteredAnimals() {
+      return appState.animals.filter(a => activeSpecies === 'all' || a.species === activeSpecies);
+    }
+
+    function renderAll() {
+      document.getElementById('today-display').textContent = formatDateVN(TODAY_ISO);
+      renderAlertsAndKPIs();
+      renderLivestockTable();
+      renderDiseases();
+      renderPrices();
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    }
+
+    function renderAlertsAndKPIs() {
+      const filtered = getFilteredAnimals();
+      const evaluated = filtered.map(a => ({ ...a, ...evaluateAnimal(a) }));
+
+      const pregnant = evaluated.filter(a => a.dueInfo !== null);
+      const dueSoon = pregnant.filter(a => a.dueInfo.isUrgent).sort((a, b) => a.dueInfo.daysRemaining - b.dueInfo.daysRemaining);
+      const bredAnimals = evaluated.filter(a => a.evalStatus === 'dat' || a.evalStatus === 'khong_dat');
+      const passedCount = evaluated.filter(a => a.evalStatus === 'dat').length;
+      const passRate = bredAnimals.length > 0 ? Math.round((passedCount / bredAnimals.length) * 100) : 0;
+
+      document.getElementById('kpi-total').textContent = filtered.length;
+      document.getElementById('kpi-total-sub').textContent = activeSpecies === 'all'
+        ? 'Tổng cộng 3 loài tại trại'
+        : `Chỉ tính ${SPECIES_META[activeSpecies].name}`;
+      document.getElementById('kpi-pregnant').textContent = pregnant.length;
+      document.getElementById('kpi-due-soon').textContent = dueSoon.length;
+      document.getElementById('kpi-pass-rate').textContent = `${passRate}%`;
+      document.getElementById('kpi-pass-sub').textContent = `${passedCount}/${bredAnimals.length} nái đã sinh sản đạt chuẩn`;
+
+      // Nav badge
+      const allUrgentCount = appState.animals.filter(a => {
+        const ev = evaluateAnimal(a);
+        return ev.dueInfo && ev.dueInfo.isUrgent;
+      }).length;
+
+      const navBadge = document.getElementById('nav-alert-count');
+      const mobBadge = document.getElementById('mobile-alert-badge');
+      if (allUrgentCount > 0) {
+        navBadge.textContent = allUrgentCount;
+        navBadge.classList.remove('hidden');
+        mobBadge.textContent = `${allUrgentCount} sắp đẻ`;
+        mobBadge.classList.remove('hidden');
+      } else {
+        navBadge.classList.add('hidden');
+        mobBadge.classList.add('hidden');
+      }
+
+      // Due alerts list
+      const alertsContainer = document.getElementById('due-alerts-list');
+      if (pregnant.length === 0) {
+        alertsContainer.innerHTML = `<div class="col-span-full text-center py-6 text-sm text-slate-500">Hiện chưa có cá thể nào đang theo dõi phối giống trong nhóm này.</div>`;
+      } else {
+        const sortedPregnant = [...pregnant].sort((a, b) => a.dueInfo.daysRemaining - b.dueInfo.daysRemaining);
+        alertsContainer.innerHTML = sortedPregnant.map(a => {
+          const meta = SPECIES_META[a.species];
+          const rem = a.dueInfo.daysRemaining;
+          let statusBadge = '';
+          let cardClass = 'border-slate-200 bg-slate-50/50';
+          if (rem < 0) {
+            statusBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">Quá dự kiến ${Math.abs(rem)} ngày!</span>`;
+            cardClass = 'urgent-card border-2 bg-rose-50/40';
+          } else if (rem === 0) {
+            statusBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-600 text-white">Dự kiến đẻ HÔM NAY!</span>`;
+            cardClass = 'urgent-card border-2 bg-amber-50/60';
+          } else if (rem <= 7) {
+            statusBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">Còn ${rem} ngày nữa đẻ</span>`;
+            cardClass = 'urgent-card border-2 bg-amber-50/40';
+          } else {
+            statusBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-sky-100 text-sky-700">Còn ${rem} ngày</span>`;
+          }
+
+          return `
+            <div class="rounded-xl p-4 border ${cardClass} flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="font-bold text-slate-900 text-sm">${meta.emoji} ${a.code} <span class="font-normal text-slate-500">(${meta.shortName})</span></span>
+                  ${statusBadge}
+                </div>
+                <div class="text-xs text-slate-600 space-y-1">
+                  <div>Ngày phối: <strong>${formatDateVN(a.matingDate)}</strong></div>
+                  <div>Dự kiến đẻ: <strong class="text-slate-900">${formatDateVN(a.dueInfo.expectedDate)}</strong> (${meta.gestationDays} ngày)</div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] font-medium text-slate-500 mb-1">
+                  <span>Tiến độ thai kỳ</span>
+                  <span>${a.dueInfo.progress}%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full ${a.dueInfo.isUrgent ? 'bg-amber-500' : 'bg-emerald-500'}" style="width: ${a.dueInfo.progress}%"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Dashboard Breed Chart
+      renderDashboardChart(evaluated);
+      renderDashboardPriceCards();
+    }
+
+    function renderDashboardChart(evaluated) {
+      const ctx = document.getElementById('dashboard-breed-chart');
+      if (!ctx) return;
+
+      const speciesKeys = activeSpecies === 'all' ? ['heo', 'dui', 'chon'] : [activeSpecies];
+      const labels = speciesKeys.map(k => SPECIES_META[k].shortName);
+      const datCounts = speciesKeys.map(k => evaluated.filter(a => a.species === k && a.evalStatus === 'dat').length);
+      const khongDatCounts = speciesKeys.map(k => evaluated.filter(a => a.species === k && a.evalStatus === 'khong_dat').length);
+      const chuaSsCounts = speciesKeys.map(k => evaluated.filter(a => a.species === k && a.evalStatus === 'chua_ss').length);
+
+      if (breedChartInstance) {
+        breedChartInstance.destroy();
+      }
+
+      breedChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Sinh sản Đạt', data: datCounts, backgroundColor: '#10b981', borderRadius: 6 },
+            { label: 'Không đạt', data: khongDatCounts, backgroundColor: '#f43f5e', borderRadius: 6 },
+            { label: 'Chưa sinh sản / Con non', data: chuaSsCounts, backgroundColor: '#94a3b8', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+          },
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 12 } } }
+          }
+        }
+      });
+    }
+
+    function getLatestPrice(species, category) {
+      const list = appState.prices
+        .filter(p => p.species === species && p.category === category)
+        .sort((a, b) => b.date.localeCompare(a.date));
+      const latest = list[0] || null;
+      const prev = list[1] || null;
+      let diff = 0;
+      if (latest && prev) diff = latest.value - prev.value;
+      return { latest, prev, diff };
+    }
+
+    function renderDashboardPriceCards() {
+      const container = document.getElementById('dashboard-price-cards');
+      const keys = activeSpecies === 'all' ? ['heo', 'dui', 'chon'] : [activeSpecies];
+
+      container.innerHTML = keys.map(k => {
+        const meta = SPECIES_META[k];
+        const meat = getLatestPrice(k, 'thit');
+        const breed = getLatestPrice(k, 'giong');
+        const diffHtml = meat.diff !== 0
+          ? `<span class="text-xs font-semibold ${meat.diff > 0 ? 'text-emerald-600' : 'text-rose-600'}">${meat.diff > 0 ? '▲' : '▼'} ${formatCurrency(Math.abs(meat.diff))}</span>`
+          : `<span class="text-xs text-slate-400">Đi ngang</span>`;
+
+        return `
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl">${meta.emoji}</span>
+              <div>
+                <div class="text-sm font-bold text-slate-900">${meta.name}</div>
+                <div class="text-xs text-slate-500">Cập nhật: ${meat.latest ? formatDateVN(meat.latest.date) : '—'}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-4 sm:text-right">
+              <div>
+                <div class="text-xs text-slate-500">${meta.unitMeat}</div>
+                <div class="text-sm font-bold text-slate-900">${meat.latest ? formatCurrency(meat.latest.value) : '—'} ${diffHtml}</div>
+              </div>
+              <div class="border-l border-slate-200 pl-4">
+                <div class="text-xs text-slate-500">${meta.unitBreed}</div>
+                <div class="text-sm font-bold text-sky-700">${breed.latest ? formatCurrency(breed.latest.value) : '—'}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLivestockTable() {
+      const searchVal = document.getElementById('search-animal').value.trim().toLowerCase();
+      const stageFilter = document.getElementById('filter-stage').value;
+
+      const list = getFilteredAnimals().filter(a => {
+        const matchSearch = !searchVal || a.code.toLowerCase().includes(searchVal) || (a.note && a.note.toLowerCase().includes(searchVal));
+        const matchStage = stageFilter === 'all' || a.stage === stageFilter;
+        return matchSearch && matchStage;
+      });
+
+      document.getElementById('list-count-sub').textContent = `Đang hiển thị ${list.length} cá thể`;
+      const tbody = document.getElementById('animal-table-body');
+      const emptyState = document.getElementById('empty-animals-state');
+
+      if (list.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      tbody.innerHTML = list.map(a => {
+        const meta = SPECIES_META[a.species];
+        const ev = evaluateAnimal(a);
+
+        let evalBadge = '';
+        if (ev.evalStatus === 'dat') {
+          evalBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">✓ Đạt</span>`;
+        } else if (ev.evalStatus === 'khong_dat') {
+          evalBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">✕ Không đạt</span>`;
+        } else {
+          evalBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">Chưa sinh sản</span>`;
+        }
+
+        let dueCol = '<span class="text-xs text-slate-400">Chưa phối giống</span>';
+        if (ev.dueInfo) {
+          const rem = ev.dueInfo.daysRemaining;
+          const remText = rem < 0
+            ? `<span class="text-rose-600 font-bold">Quá ${Math.abs(rem)} ngày</span>`
+            : rem === 0
+            ? `<span class="text-rose-600 font-bold">Đẻ hôm nay!</span>`
+            : rem <= 7
+            ? `<span class="text-amber-600 font-bold">Còn ${rem} ngày</span>`
+            : `<span class="text-slate-600">Còn ${rem} ngày</span>`;
+
+          dueCol = `
+            <div class="text-xs">
+              <div>Phối: <span class="font-medium text-slate-700">${formatDateVN(a.matingDate)}</span></div>
+              <div>Đẻ: <span class="font-semibold text-slate-900">${formatDateVN(ev.dueInfo.expectedDate)}</span> · ${remText}</div>
+            </div>
+          `;
+        }
+
+        const offspringStr = a.offspringList && a.offspringList.length > 0
+          ? `${a.offspringList.join(', ')} <span class="text-xs text-slate-400">(TB ${ev.avgOffspring.toFixed(1)})</span>`
+          : '—';
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">${meta.emoji}</span>
+                <div>
+                  <div class="font-bold text-slate-900">${a.code}</div>
+                  <div class="text-xs text-slate-500">${meta.shortName} · <span class="text-sky-700 font-medium">${STAGE_LABELS[a.stage]}</span></div>
+                  ${a.note ? `<div class="text-[11px] text-slate-400 truncate max-w-[180px]" title="${a.note}">${a.note}</div>` : ''}
+                </div>
+              </div>
+            </td>
+            <td class="py-3 px-3 text-xs">
+              <div class="font-semibold text-slate-800">${ev.age} năm</div>
+              <div class="text-slate-400">SN ${a.birthYear}</div>
+            </td>
+            <td class="py-3 px-3 text-xs">
+              <div class="font-semibold text-slate-800">${a.litters} lứa</div>
+              <div class="text-slate-600">Con: ${offspringStr}</div>
+            </td>
+            <td class="py-3 px-3">${evalBadge}</td>
+            <td class="py-3 px-3">${dueCol}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              <button type="button" data-action="edit-animal" data-id="${a.id}" class="p-1.5 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition" title="Chỉnh sửa">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button type="button" data-action="delete-animal" data-id="${a.id}" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition" title="Xóa">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderDiseases() {
+      const q = document.getElementById('search-disease').value.trim().toLowerCase();
+      const filtered = DISEASES_DB.filter(d => {
+        const matchSpecies = activeSpecies === 'all' || d.species === activeSpecies;
+        const matchStage = activeDiseaseStage === 'all' || d.stage === activeDiseaseStage;
+        const matchQuery = !q ||
+          d.name.toLowerCase().includes(q) ||
+          d.symptoms.toLowerCase().includes(q) ||
+          d.treatment.toLowerCase().includes(q);
+        return matchSpecies && matchStage && matchQuery;
+      });
+
+      const grid = document.getElementById('disease-cards-grid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-8 text-center text-sm text-slate-500 border border-slate-200">Không tìm thấy bệnh lý phù hợp với bộ lọc.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(d => {
+        const meta = SPECIES_META[d.species];
+        const stageColors = {
+          con_non: 'bg-sky-50 text-sky-700 border-sky-200',
+          truong_thanh: 'bg-violet-50 text-violet-700 border-violet-200',
+          sinh_san: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        };
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${meta.badgeClass}">${meta.emoji} ${meta.name}</span>
+                <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${stageColors[d.stage]}">${STAGE_LABELS[d.stage]}</span>
+              </div>
+              <h3 class="text-base font-bold text-slate-900 mb-3">${d.name}</h3>
+              <div class="space-y-2.5 text-sm">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wide text-rose-600">Triệu chứng:</span>
+                  <p class="text-slate-700 text-xs sm:text-sm mt-0.5 leading-relaxed">${d.symptoms}</p>
+                </div>
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wide text-slate-500">Nguyên nhân:</span>
+                  <p class="text-slate-600 text-xs sm:text-sm mt-0.5 leading-relaxed">${d.causes}</p>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                  <span class="text-xs font-bold uppercase tracking-wide text-emerald-800">Phác đồ điều trị:</span>
+                  <p class="text-slate-800 text-xs sm:text-sm mt-1 leading-relaxed">${d.treatment}</p>
+                </div>
+              </div>
+            </div>
+            <div class="pt-3 border-t border-slate-100 text-xs text-slate-500">
+              <strong class="text-slate-700">Phòng ngừa:</strong> ${d.prevention}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function syncSouthernMarketPrices(forceNotify = false) {
+      const cfg = appState.marketConfig || { autoSyncSouth: true, province: 'hcm', lastSyncDate: '' };
+      const provKey = cfg.province || 'hcm';
+      const prov = SOUTH_MARKET_DATA.provinces[provKey] || SOUTH_MARKET_DATA.provinces.hcm;
+
+      const entries = [
+        { species: 'heo',  category: 'thit',  value: prov.heoMeat },
+        { species: 'heo',  category: 'giong', value: prov.heoBreed },
+        { species: 'dui',  category: 'thit',  value: prov.duiMeat },
+        { species: 'dui',  category: 'giong', value: prov.duiBreed },
+        { species: 'chon', category: 'thit',  value: prov.chonMeat },
+        { species: 'chon', category: 'giong', value: prov.chonBreed }
+      ];
+
+      entries.forEach(item => {
+        const existingIdx = appState.prices.findIndex(
+          p => p.species === item.species && p.category === item.category && p.date === TODAY_ISO && p.isAutoSouth
+        );
+        const record = {
+          id: existingIdx !== -1 ? appState.prices[existingIdx].id : ('p-auto-' + item.species + '-' + item.category + '-' + Date.now()),
+          species: item.species,
+          category: item.category,
+          date: TODAY_ISO,
+          value: item.value,
+          note: `Tự động cập nhật thị trường Miền Nam (${prov.name})`,
+          isAutoSouth: true
+        };
+        if (existingIdx !== -1) {
+          appState.prices[existingIdx] = record;
+        } else {
+          appState.prices.push(record);
+        }
+      });
+
+      appState.marketConfig.lastSyncDate = TODAY_ISO;
+      saveState();
+      if (forceNotify) {
+        showToast(`Đã đồng bộ giá thị trường Miền Nam (${prov.name}) ngày ${formatDateVN(TODAY_ISO)}!`);
+      }
+    }
+
+    function renderSouthMarketBar() {
+      const cfg = appState.marketConfig || { autoSyncSouth: true, province: 'hcm', lastSyncDate: TODAY_ISO };
+      const provSelect = document.getElementById('south-province-select');
+      const toggle = document.getElementById('auto-sync-toggle');
+      const badge = document.getElementById('south-sync-badge');
+      const desc = document.getElementById('south-sync-desc');
+      const strip = document.getElementById('south-province-strip');
+
+      if (provSelect) provSelect.value = cfg.province;
+      if (toggle) toggle.checked = !!cfg.autoSyncSouth;
+
+      if (badge) {
+        badge.textContent = cfg.autoSyncSouth ? 'Đang bật tự động' : 'Đang tắt tự động';
+        badge.className = cfg.autoSyncSouth
+          ? 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800'
+          : 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600';
+      }
+
+      const activeProv = SOUTH_MARKET_DATA.provinces[cfg.province] || SOUTH_MARKET_DATA.provinces.hcm;
+      if (desc) {
+        desc.textContent = `Khu vực đang chọn: ${activeProv.name} · Nguồn tham chiếu Miền Nam (${SOUTH_MARKET_DATA.updatedDate}) · Đồng bộ gần nhất: ${cfg.lastSyncDate ? formatDateVN(cfg.lastSyncDate) : 'Chưa đồng bộ'}`;
+      }
+
+      if (strip) {
+        strip.innerHTML = Object.entries(SOUTH_MARKET_DATA.provinces).map(([key, p]) => {
+          const isSelected = key === cfg.province;
+          return `
+            <button type="button" data-south-prov="${key}" class="text-left p-2 rounded-xl border transition ${isSelected ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'}">
+              <div class="text-[11px] font-semibold truncate">${p.name}</div>
+              <div class="text-xs font-bold mt-0.5">${new Intl.NumberFormat('vi-VN').format(p.heoMeat)}đ/kg</div>
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderPrices() {
+      renderSouthMarketBar();
+      // 1. Summary cards
+      const keys = activeSpecies === 'all' ? ['heo', 'dui', 'chon'] : [activeSpecies];
+      const summaryGrid = document.getElementById('price-summary-grid');
+      summaryGrid.innerHTML = keys.map(k => {
+        const meta = SPECIES_META[k];
+        const meat = getLatestPrice(k, 'thit');
+        const breed = getLatestPrice(k, 'giong');
+        const trendIcon = meat.diff > 0 ? '▲' : meat.diff < 0 ? '▼' : '●';
+        const trendColor = meat.diff > 0 ? 'text-emerald-600' : meat.diff < 0 ? 'text-rose-600' : 'text-slate-400';
+
+        return `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="text-xl">${meta.emoji}</span>
+              <span class="font-bold text-slate-900 text-sm">${meta.shortName}</span>
+            </div>
+            <div class="mb-2">
+              <div class="text-[11px] text-slate-500">${meta.unitMeat}</div>
+              <div class="text-lg font-bold text-slate-900">${meat.latest ? formatCurrency(meat.latest.value) : '—'}</div>
+              <div class="text-xs font-medium ${trendColor}">${trendIcon} ${meat.diff !== 0 ? formatCurrency(Math.abs(meat.diff)) + ' so với lần trước' : 'Ổn định'}</div>
+            </div>
+            <div class="pt-2 border-t border-slate-100">
+              <div class="text-[11px] text-slate-500">${meta.unitBreed}</div>
+              <div class="text-sm font-bold text-sky-700">${breed.latest ? formatCurrency(breed.latest.value) : '—'}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 2. History table
+      const filteredPrices = appState.prices
+        .filter(p => activeSpecies === 'all' || p.species === activeSpecies)
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      document.getElementById('price-history-body').innerHTML = filteredPrices.map(p => {
+        const meta = SPECIES_META[p.species];
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-4 text-xs font-medium text-slate-700">${formatDateVN(p.date)}</td>
+            <td class="py-2.5 px-3 text-xs font-semibold text-slate-900">${meta.emoji} ${meta.shortName}</td>
+            <td class="py-2.5 px-3 text-xs">
+              <span class="px-2 py-0.5 rounded-full ${p.category === 'thit' ? 'bg-amber-50 text-amber-800' : 'bg-sky-50 text-sky-700'}">
+                ${p.category === 'thit' ? 'Thịt' : 'Con giống'}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 text-xs font-bold text-slate-900">${formatCurrency(p.value)}</td>
+            <td class="py-2.5 px-4 text-xs text-slate-500">${p.note || '—'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // 3. Trend Chart
+      renderPriceChart();
+    }
+
+    function renderPriceChart() {
+      const ctx = document.getElementById('price-trend-chart');
+      if (!ctx) return;
+
+      const selectedSpecies = document.getElementById('chart-price-species').value;
+      const series = appState.prices
+        .filter(p => p.species === selectedSpecies && p.category === 'thit')
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      if (priceChartInstance) {
+        priceChartInstance.destroy();
+      }
+
+      priceChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: series.map(p => formatDateVN(p.date)),
+          datasets: [{
+            label: `Giá thịt ${SPECIES_META[selectedSpecies].shortName} (đ/kg)`,
+            data: series.map(p => p.value),
+            borderColor: '#059669',
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 5,
+            pointBackgroundColor: '#059669'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              ticks: {
+                callback: (v) => new Intl.NumberFormat('vi-VN').format(v) + 'đ'
+              }
+            }
+          },
+          plugins: {
+            legend: { display: true, position: 'bottom' }
+          }
+        }
+      });
+    }
+
+    // ==========================================
+    // 6. FORM PREVIEW & INTERACTIONS
+    // ==========================================
+    function updateFormPreviews() {
+      const species = document.getElementById('f-species').value;
+      const meta = SPECIES_META[species];
+      const litters = Number(document.getElementById('f-litters').value || 0);
+      const rawOffspring = document.getElementById('f-offspring').value;
+      const parsedList = rawOffspring.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n) && n >= 0);
+
+      const evalPreview = document.getElementById('eval-preview');
+      if (litters === 0 || parsedList.length === 0) {
+        evalPreview.textContent = `Chuẩn đạt của ${meta.shortName}: ≥ ${meta.passThreshold} con/lứa.`;
+        evalPreview.className = 'text-xs mt-1.5 text-slate-500';
+      } else {
+        const avg = parsedList.reduce((a, b) => a + b, 0) / parsedList.length;
+        const isPass = avg >= meta.passThreshold;
+        evalPreview.textContent = `Trung bình ${avg.toFixed(1)} con/lứa → Tự động đánh giá: ${isPass ? 'ĐẠT' : 'KHÔNG ĐẠT'} (Chuẩn ≥ ${meta.passThreshold} con).`;
+        evalPreview.className = `text-xs mt-1.5 font-semibold ${isPass ? 'text-emerald-600' : 'text-rose-600'}`;
+      }
+
+      const matingDate = document.getElementById('f-mating-date').value;
+      const duePreview = document.getElementById('due-preview');
+      if (matingDate) {
+        const expected = addDays(matingDate, meta.gestationDays);
+        const rem = diffDays(TODAY_ISO, expected);
+        duePreview.textContent = `Dự kiến đẻ (${meta.gestationDays} ngày): ${formatDateVN(expected)} (${rem >= 0 ? 'còn ' + rem + ' ngày' : 'quá ' + Math.abs(rem) + ' ngày'})`;
+      } else {
+        duePreview.textContent = '';
+      }
+    }
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+      if (tabName === 'dashboard') {
+        renderAlertsAndKPIs();
+      } else if (tabName === 'prices') {
+        renderPrices();
+      }
+    }
+
+    function setSpeciesFilter(species) {
+      activeSpecies = species;
+      document.querySelectorAll('.species-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.species === species);
+      });
+      if (species !== 'all') {
+        document.getElementById('f-species').value = species;
+        document.getElementById('p-species').value = species;
+        document.getElementById('chart-price-species').value = species;
+        updateFormPreviews();
+      }
+      renderAll();
+    }
+
+    function resetAnimalForm() {
+      document.getElementById('edit-animal-id').value = '';
+      document.getElementById('animal-form').reset();
+      if (activeSpecies !== 'all') {
+        document.getElementById('f-species').value = activeSpecies;
+      }
+      document.getElementById('f-birth-year').value = 2024;
+      document.getElementById('form-heading').innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5 text-emerald-600"></i><span>Nhập thông tin vật nuôi</span>`;
+      document.getElementById('submit-animal-btn').innerHTML = `<i data-lucide="save" class="w-4 h-4"></i><span>Lưu vào sổ trang trại</span>`;
+      document.getElementById('reset-form-btn').classList.add('hidden');
+      updateFormPreviews();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==========================================
+    // 7. EVENT LISTENERS
+    // ==========================================
+    document.addEventListener('DOMContentLoaded', () => {
+      // Default price date to today
+      document.getElementById('p-date').value = TODAY_ISO;
+
+      // Auto-sync Southern market prices if enabled and not yet synced today
+      if (appState.marketConfig && appState.marketConfig.autoSyncSouth && appState.marketConfig.lastSyncDate !== TODAY_ISO) {
+        syncSouthernMarketPrices(false);
+      }
+
+      // Southern market controls
+      document.getElementById('south-province-select').addEventListener('change', (e) => {
+        appState.marketConfig.province = e.target.value;
+        if (appState.marketConfig.autoSyncSouth) {
+          syncSouthernMarketPrices(true);
+        } else {
+          saveState();
+        }
+        renderAll();
+      });
+
+      document.getElementById('auto-sync-toggle').addEventListener('change', (e) => {
+        appState.marketConfig.autoSyncSouth = e.target.checked;
+        if (appState.marketConfig.autoSyncSouth) {
+          syncSouthernMarketPrices(true);
+        } else {
+          saveState();
+          showToast('Đã tắt tự động cập nhật giá Miền Nam.', 'warning');
+        }
+        renderAll();
+      });
+
+      document.getElementById('sync-south-now-btn').addEventListener('click', () => {
+        syncSouthernMarketPrices(true);
+        renderAll();
+      });
+
+      document.getElementById('south-province-strip').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-south-prov]');
+        if (!btn) return;
+        appState.marketConfig.province = btn.dataset.southProv;
+        syncSouthernMarketPrices(true);
+        renderAll();
+      });
+
+      // Tab switching
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Species pills
+      document.querySelectorAll('.species-pill').forEach(btn => {
+        btn.addEventListener('click', () => setSpeciesFilter(btn.dataset.species));
+      });
+
+      // Disease stage pills
+      document.querySelectorAll('.stage-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeDiseaseStage = btn.dataset.dstage;
+          document.querySelectorAll('.stage-pill').forEach(b => b.classList.toggle('active', b === btn));
+          renderDiseases();
+        });
+      });
+
+      // Quick navigation buttons
+      document.getElementById('goto-prices-btn').addEventListener('click', () => switchTab('prices'));
+      document.getElementById('goto-add-btn').addEventListener('click', () => switchTab('livestock'));
+
+      // Modal controls
+      document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirmModal);
+      document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') confirmCallback();
+        closeConfirmModal();
+      });
+
+      // Form previews
+      ['f-species', 'f-litters', 'f-offspring', 'f-mating-date'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateFormPreviews);
+        document.getElementById(id).addEventListener('change', updateFormPreviews);
+      });
+
+      document.getElementById('reset-form-btn').addEventListener('click', resetAnimalForm);
+
+      // Animal form submit
+      document.getElementById('animal-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('edit-animal-id').value;
+        const species = document.getElementById('f-species').value;
+        const code = document.getElementById('f-code').value.trim().toUpperCase();
+        const birthYear = parseInt(document.getElementById('f-birth-year').value, 10);
+        const stage = document.getElementById('f-stage').value;
+        const litters = parseInt(document.getElementById('f-litters').value || '0', 10);
+        const rawOffspring = document.getElementById('f-offspring').value;
+        const offspringList = rawOffspring.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n) && n >= 0);
+        const evalOverride = document.getElementById('f-eval').value;
+        const matingDate = document.getElementById('f-mating-date').value;
+        const note = document.getElementById('f-note').value.trim();
+
+        if (!code) {
+          showToast('Vui lòng nhập mã số vật nuôi.', 'error');
+          return;
+        }
+
+        if (editId) {
+          const idx = appState.animals.findIndex(a => a.id === editId);
+          if (idx !== -1) {
+            appState.animals[idx] = { id: editId, species, code, birthYear, stage, litters, offspringList, evalOverride, matingDate, note };
+            showToast(`Đã cập nhật thông tin mã ${code}!`);
+          }
+        } else {
+          appState.animals.unshift({
+            id: 'a-' + Date.now(),
+            species, code, birthYear, stage, litters, offspringList, evalOverride, matingDate, note
+          });
+          showToast(`Đã thêm mới mã ${code} vào sổ!`);
+        }
+
+        saveState();
+        resetAnimalForm();
+        renderAll();
+      });
+
+      // Livestock table delegation (Edit / Delete)
+      document.getElementById('animal-table-body').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+
+        if (action === 'edit-animal') {
+          const animal = appState.animals.find(a => a.id === id);
+          if (!animal) return;
+          document.getElementById('edit-animal-id').value = animal.id;
+          document.getElementById('f-species').value = animal.species;
+          document.getElementById('f-code').value = animal.code;
+          document.getElementById('f-birth-year').value = animal.birthYear;
+          document.getElementById('f-stage').value = animal.stage;
+          document.getElementById('f-litters').value = animal.litters;
+          document.getElementById('f-offspring').value = (animal.offspringList || []).join(', ');
+          document.getElementById('f-eval').value = animal.evalOverride || 'auto';
+          document.getElementById('f-mating-date').value = animal.matingDate || '';
+          document.getElementById('f-note').value = animal.note || '';
+
+          document.getElementById('form-heading').innerHTML = `<i data-lucide="pencil" class="w-5 h-5 text-sky-600"></i><span>Cập nhật mã ${animal.code}</span>`;
+          document.getElementById('submit-animal-btn').innerHTML = `<i data-lucide="check" class="w-4 h-4"></i><span>Cập nhật thay đổi</span>`;
+          document.getElementById('reset-form-btn').classList.remove('hidden');
+          updateFormPreviews();
+          if (window.lucide) lucide.createIcons();
+        } else if (action === 'delete-animal') {
+          const animal = appState.animals.find(a => a.id === id);
+          if (!animal) return;
+          openConfirmModal(
+            'Xóa vật nuôi',
+            `Bạn có chắc muốn xóa cá thể mã ${animal.code} (${SPECIES_META[animal.species].shortName}) khỏi sổ?`,
+            () => {
+              appState.animals = appState.animals.filter(a => a.id !== id);
+              saveState();
+              renderAll();
+              showToast(`Đã xóa mã ${animal.code}.`);
+            }
+          );
+        }
+      });
+
+      // Livestock filters
+      document.getElementById('search-animal').addEventListener('input', renderLivestockTable);
+      document.getElementById('filter-stage').addEventListener('change', renderLivestockTable);
+
+      // Disease search
+      document.getElementById('search-disease').addEventListener('input', renderDiseases);
+
+      // Price form submit
+      document.getElementById('price-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const species = document.getElementById('p-species').value;
+        const category = document.getElementById('p-category').value;
+        const date = document.getElementById('p-date').value || TODAY_ISO;
+        const value = parseInt(document.getElementById('p-value').value, 10);
+        const note = document.getElementById('p-note').value.trim();
+
+        if (!value || value <= 0) {
+          showToast('Vui lòng nhập đơn giá hợp lệ.', 'error');
+          return;
+        }
+
+        appState.prices.push({
+          id: 'p-' + Date.now(),
+          species, category, date, value, note
+        });
+        saveState();
+        document.getElementById('p-value').value = '';
+        document.getElementById('p-note').value = '';
+        document.getElementById('chart-price-species').value = species;
+        renderAll();
+        showToast(`Đã cập nhật giá ${SPECIES_META[species].shortName}: ${formatCurrency(value)}!`);
+      });
+
+      document.getElementById('chart-price-species').addEventListener('change', renderPriceChart);
+
+      // Export / Import JSON
+      document.getElementById('export-json-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `so-trang-trai-${TODAY_ISO}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Đã xuất tệp sao lưu JSON!');
+      });
+
+      document.getElementById('import-json-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed && Array.isArray(parsed.animals) && Array.isArray(parsed.prices)) {
+              appState = parsed;
+              saveState();
+              renderAll();
+              showToast('Đã nhập dữ liệu trang trại thành công!');
+            } else {
+              showToast('Tệp JSON không đúng định dạng sổ trang trại.', 'error');
+            }
+          } catch (err) {
+            showToast('Không thể đọc tệp JSON.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Initial render
+      updateFormPreviews();
+      renderAll();
+    });
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
